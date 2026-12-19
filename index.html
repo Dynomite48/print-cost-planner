@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Print Cost Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: guide strip on top, then two-column calculator (inputs left, live results right), stacking on phones */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --fg:#17202a; --muted:#5b6774; --line:#d9dee4;
+  --accent:#1f5fd1; --accent-soft:#e3ecfb; --warm:#c77700; --good:#1d8a5b;
+  --s1:#1f5fd1; --s2:#3fa7a0; --s3:#c77700; --s4:#8a63d2; --s5:#7d8a97;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"Inter",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11161c; --surface:#19212a; --fg:#e6ebf0; --muted:#9aa6b2; --line:#2b3540;
+  --accent:#6f9df0; --accent-soft:#1e2d47; --warm:#e9a23b; --good:#4cc48d;
+  --s1:#6f9df0; --s2:#55c2ba; --s3:#e9a23b; --s4:#a98be6; --s5:#8796a5; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161c; --surface:#19212a; --fg:#e6ebf0; --muted:#9aa6b2; --line:#2b3540;
+  --accent:#6f9df0; --accent-soft:#1e2d47; --warm:#e9a23b; --good:#4cc48d;
+  --s1:#6f9df0; --s2:#55c2ba; --s3:#e9a23b; --s4:#a98be6; --s5:#8796a5; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+h1{font-size:1.9rem;letter-spacing:-.01em}
+h2{font-size:1.2rem}
+h3{font-size:.95rem}
+p{margin:0}
+.lede{color:var(--muted);max-width:68ch;margin-top:6px}
+.label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+/* workflow */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.step{padding:16px 18px;border-right:1px solid var(--line);display:grid;gap:6px;align-content:start;min-width:0}
+.step:last-child{border-right:0}
+.step .n{font-family:var(--f-mono);color:var(--accent);font-size:.8rem}
+.step ul{margin:0;padding-left:18px;color:var(--muted);font-size:.88rem;display:grid;gap:3px}
+.step b{color:var(--fg);font-weight:600}
+@media (max-width:820px){.flow{grid-template-columns:1fr 1fr}.step:nth-child(2){border-right:0}.step:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+@media (max-width:480px){.flow{grid-template-columns:1fr}.step{border-right:0;border-bottom:1px solid var(--line)}.step:last-child{border-bottom:0}}
+/* calc */
+.calc{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:820px){.calc{grid-template-columns:1fr}}
+.inputs{display:grid;gap:18px}
+fieldset{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:0;padding:14px 16px 16px;display:grid;gap:12px}
+legend{font-family:var(--f-display);font-weight:700;padding:0 6px;font-size:.95rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.field{display:grid;gap:4px;min-width:0}
+.field label{font-size:.8rem;color:var(--muted)}
+.in{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--bg);overflow:hidden}
+.in:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.in input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:500 .95rem var(--f-mono);padding:8px 10px;outline:none;font-variant-numeric:tabular-nums}
+.in select{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:500 .88rem var(--f-body);padding:8px 10px;outline:none}
+.in select option{background:var(--surface);color:var(--fg)}
+.in span{padding:0 10px;color:var(--muted);font-size:.78rem;white-space:nowrap}
+.hint{font-size:.78rem;color:var(--muted)}
+.results{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);display:grid;gap:16px}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:18px}
+.price{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.big{font-family:var(--f-display);font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.big small{font-size:.9rem;font-weight:500;color:var(--muted)}
+.big.min{color:var(--warm)} .big.rec{color:var(--good)}
+.bar{display:flex;height:14px;border-radius:4px;overflow:hidden;margin:12px 0 10px;background:var(--line)}
+.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.88rem}
+td{padding:5px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-family:var(--f-mono)}
+tr:last-child td{border-bottom:0;font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:8px;vertical-align:0}
+.batch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-top:10px}
+.batch div{display:grid;gap:2px}
+.batch strong{font-family:var(--f-mono);font-size:1.05rem;font-variant-numeric:tabular-nums}
+.note{font-size:.82rem;color:var(--muted);border-left:3px solid var(--accent);padding-left:10px}
+.qty{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.qty .in{width:120px}
+button{font:600 .82rem var(--f-body);border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)} button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.presets{display:flex;gap:8px;flex-wrap:wrap}
+.mgrid{grid-template-columns:repeat(12,minmax(0,1fr))}
+.mgrid .c3{grid-column:span 6}.mgrid .c2{grid-column:span 4}.mgrid .c1{grid-column:span 3}
+.mgrid .c3:first-child{grid-column:span 5}
+.mgrid .c1 .in input{padding-right:2px}.mgrid .c1 .in span{padding:0 8px 0 2px}
+@media (max-width:480px){.mgrid .c3:first-child{grid-column:span 12}.mgrid .c3,.mgrid .c2,.mgrid .c1{grid-column:span 6}}
+.grid{align-items:end}
+.fold{border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.fold summary{cursor:pointer;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;list-style:none}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(-45deg);transition:transform .15s;flex:none}
+.fold[open] summary::before{transform:rotate(45deg)}
+.fold summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+.fold .ft{font-family:var(--f-display);font-weight:700;font-size:.95rem}
+.fold .fsum{color:var(--muted);font-size:.8rem;margin-left:auto}
+.fold[open] .fsum{display:none}
+.fold .fbody{padding:2px 16px 16px;display:grid;gap:12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.subhead{margin-top:16px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="label">Bambu Lab P2S · Qatar · prices in QAR</div>
+    <h1>Print Cost Planner</h1>
+    <p class="lede">How an idea becomes a print, and what a batch will cost you before you press Print. Copy grams and print time from Bambu Studio after you slice, and the calculator scales it to any quantity and gives your floor price.</p>
+  </header>
+
+  <section>
+    <details class="fold" id="guideFold"><summary><span class="ft" style="font-size:1.2rem">From idea to printer</span><span class="fsum">Design, export, slice, send</span></summary><div class="fbody">
+    <div class="flow">
+      <div class="step"><span class="n">1 · Design</span><h3>Draw the 3D shape</h3>
+        <ul><li><b>Tinkercad</b> (free, browser). Drag-and-drop blocks, ideal for the 11-year-old and, with you beside them, the 5-year-old.</li>
+        <li><b>MakerWorld MakerLab</b> generators: name keychains, signs, photo reliefs. No CAD skills needed.</li>
+        <li><b>Onshape</b> or <b>Fusion</b> (free personal plans) for you: precise, measurable parts.</li></ul></div>
+      <div class="step"><span class="n">2 · Export</span><h3>Save as 3MF or STL</h3>
+        <ul><li>STL is the shape only. 3MF also keeps colours and settings, so prefer it.</li>
+        <li>Check the size in mm before export. Most mistakes are a model drawn 10x too big or small.</li></ul></div>
+      <div class="step"><span class="n">3 · Slice</span><h3>Bambu Studio</h3>
+        <ul><li>Open the file, pick printer, filament and plate. Duplicate the part to fill the plate.</li>
+        <li>Press <b>Slice plate</b>. The summary shows <b>time</b> and <b>grams</b>, and cost if you enter your spool price in the filament settings.</li>
+        <li>Those two numbers go into the calculator below.</li></ul></div>
+      <div class="step"><span class="n">4 · Send</span><h3>Print over Wi-Fi</h3>
+        <ul><li>Press <b>Print plate</b> in Bambu Studio and it goes to the printer over your network.</li>
+        <li>Or use the <b>Bambu Handy</b> app to start MakerWorld models and watch the camera from your phone.</li></ul></div>
+    </div>
+    <p class="note" style="margin-top:12px">Think of it like building a house: CAD is the architect's drawing, the slicer is the foreman who turns it into a day-by-day work plan (and tells you how many bricks), and the printer is the builder.</p>
+    </div></details>
+  </section>
+
+  <section>
+    <div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div><h2>Cost calculator</h2><p class="hint">Example loaded: a small name keychain, 12 per plate. Replace with your slicer numbers.</p></div>
+      <div class="presets">
+        <button type="button" data-preset="keychain">Keychain</button>
+        <button type="button" data-preset="holder">Phone stand</button>
+        <button type="button" data-preset="toy">Multicolour toy</button>
+      </div>
+    </div>
+    <div class="calc">
+      <form class="inputs" id="f" onsubmit="return false">
+        <fieldset><legend>From the slicer (one plate)</legend>
+          <div class="grid">
+            <div class="field"><label for="units">Items on the plate</label><div class="in"><input id="units" type="number" min="1" step="1"><span>pcs</span></div></div>
+            <div class="field"><label for="grams">Filament for the plate</label><div class="in"><input id="grams" type="number" min="0" step="0.1"><span>g</span></div></div>
+            <div class="field" style="grid-column:1/-1"><label for="hrs">Print time</label><div class="pair"><div class="in"><input id="hrs" type="number" min="0" step="1" aria-label="Print time hours"><span>h</span></div><div class="in"><input id="mins" type="number" min="0" max="59" step="1" aria-label="Print time minutes"><span>min</span></div></div></div>
+          </div>
+          <p class="hint">Slicer grams already include AMS purge waste for multicolour prints.</p>
+        </fieldset>
+        <fieldset><legend>Material and power</legend>
+          <div class="grid mgrid">
+            <div class="field c3"><label for="mat">Material</label><div class="in"><select id="mat"><option value="95" data-k="basic">PLA Basic (QAR 95)</option><option value="95" data-k="matte">PLA Matte (QAR 95)</option><option value="105" data-k="pure">PLA Pure (QAR 105)</option><option value="" data-k="custom">Custom price</option></select></div></div>
+            <div class="field c2"><label for="spool">Filament price</label><div class="in"><input id="spool" type="number" min="0" step="1"><span>QAR/kg</span></div></div>
+            <div class="field c1"><label for="waste" title="Spool ends and test prints">Waste</label><div class="in"><input id="waste" type="number" min="0" step="1"><span>%</span></div></div>
+            <div class="field c3"><label for="watts">Average power draw</label><div class="in"><input id="watts" type="number" min="0" step="10"><span>W</span></div></div>
+            <div class="field c3"><label for="kwh">Electricity rate</label><div class="in"><input id="kwh" type="number" min="0" step="0.01"><span>QAR/kWh</span></div></div>
+          </div>
+          <p class="hint">Waste covers spool ends and test prints. Kahramaa residential tariffs for non-Qatari households start around QAR 0.08 to 0.10/kWh, so check your bill.</p>
+        </fieldset>
+        <fieldset><legend>Printer wear and failures</legend>
+          <div class="grid">
+            <div class="field"><label for="pprice">Printer price</label><div class="in"><input id="pprice" type="number" min="0" step="50"><span>QAR</span></div></div>
+            <div class="field"><label for="life">Expected life</label><div class="in"><input id="life" type="number" min="1" step="500"><span>hours</span></div></div>
+            <div class="field"><label for="maint">Parts (nozzles, plates)</label><div class="in"><input id="maint" type="number" min="0" step="0.05"><span>QAR/h</span></div></div>
+            <div class="field"><label for="fail">Failed prints</label><div class="in"><input id="fail" type="number" min="0" max="90" step="1"><span>%</span></div></div>
+          </div>
+        </fieldset>
+        <fieldset><legend>Selling</legend>
+          <div class="grid">
+            <div class="field"><label for="pack">Packaging per item</label><div class="in"><input id="pack" type="number" min="0" step="0.25"><span>QAR</span></div></div>
+            <div class="field"><label for="labmin">Your time per item</label><div class="in"><input id="labmin" type="number" min="0" step="1"><span>min</span></div></div>
+            <div class="field"><label for="labrate">Your hourly rate</label><div class="in"><input id="labrate" type="number" min="0" step="5"><span>QAR/h</span></div></div>
+            <div class="field"><label for="fee">Platform and payment fees</label><div class="in"><input id="fee" type="number" min="0" max="90" step="1"><span>%</span></div></div>
+            <div class="field"><label for="margin">Profit margin</label><div class="in"><input id="margin" type="number" min="0" max="90" step="1"><span>%</span></div></div>
+          </div>
+          <p class="hint">Your time covers removing supports, packing and listing. Set it to 0 if this is a hobby. Fees are a share of the selling price (Instagram/WhatsApp sales may be 0%).</p>
+        </fieldset>
+      </form>
+
+      <aside class="results" aria-live="polite">
+        <div class="card">
+          <div class="price">
+            <div><div class="label">Minimum price</div><div class="big min" id="minP">–</div><p class="hint">Covers every cost and fee, zero profit.</p></div>
+            <div><div class="label">Suggested price</div><div class="big rec" id="recP">–</div><p class="hint" id="recHint">With your margin.</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="price">
+            <div><div class="label">Minimum per plate</div><div class="big min" id="minPl">–</div><p class="hint" id="minPlHint"></p></div>
+            <div><div class="label">Suggested per plate</div><div class="big rec" id="recPl">–</div><p class="hint" id="recPlHint"></p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="qty"><span class="label">Batch of</span><div class="in"><input id="qty" type="number" min="1" step="1"><span>prints</span></div></div>
+          <div class="batch" id="batch"></div>
+          <div class="price subhead">
+            <div><div class="label">Total cost</div><div class="big min" id="bCost">–</div><p class="hint" id="bCostHint"></p></div>
+            <div><div class="label">Revenue at suggested price</div><div class="big rec" id="bRev">–</div><p class="hint" id="bRevHint"></p></div>
+          </div>
+          <div class="label subhead">Total cost of the batch</div>
+          <div class="bar" id="bbar"></div>
+          <table id="btbl"></table>
+        </div>
+        <div class="card">
+          <div class="label">Cost of one sellable item</div>
+          <div class="bar" id="bar"></div>
+          <table id="tbl"></table>
+        </div>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<script>
+const ids=["units","grams","hrs","mins","spool","waste","watts","kwh","pprice","life","maint","fail","pack","labmin","labrate","fee","margin","qty"];
+const base={spool:95,waste:5,watts:200,kwh:0.10,pprice:5600,life:5000,maint:0.25,fail:5,pack:0,labmin:0,labrate:30,fee:0,margin:20,qty:10};
+const presets={
+  keychain:{units:12,grams:96,hrs:2,mins:10},
+  holder:{units:2,grams:110,hrs:3,mins:40},
+  toy:{units:4,grams:180,hrs:5,mins:30}
+};
+const $=id=>document.getElementById(id);
+const qr=v=>"QAR "+(isFinite(v)?v.toFixed(2):"–");
+function load(p){const v={...base,...presets[p]};ids.forEach(k=>{$(k).value=v[k]});$("mat").selectedIndex=0;calc()}
+$("mat").addEventListener("change",e=>{if(e.target.value!==""){$("spool").value=e.target.value}calc()});
+$("spool").addEventListener("input",()=>{const m=$("mat"),o=m.options[m.selectedIndex];if(o.value!==$("spool").value)m.selectedIndex=m.options.length-1});
+function n(k){const x=parseFloat($(k).value);return isFinite(x)?x:0}
+function calc(){
+  const units=Math.max(1,n("units")),h=n("hrs")+n("mins")/60,fail=Math.min(n("fail"),90)/100;
+  const good=1-fail;
+  const plate={
+    fil:n("grams")*(1+n("waste")/100)*n("spool")/1000,
+    pow:h*n("watts")/1000*n("kwh"),
+    mach:h*(n("pprice")/Math.max(1,n("life"))+n("maint"))
+  };
+  const per=k=>plate[k]/units/good;
+  const rows=[
+    ["Filament",per("fil"),"--s1"],
+    ["Electricity",per("pow"),"--s2"],
+    ["Printer wear",per("mach"),"--s3"],
+    ["Packaging",n("pack"),"--s4"],
+    ["Your time",n("labmin")/60*n("labrate"),"--s5"]
+  ];
+  const cost=rows.reduce((a,r)=>a+r[1],0);
+  const fee=Math.min(n("fee"),90)/100,m=Math.min(n("margin"),90)/100;
+  const minP=cost/(1-fee), recP=(fee+m)<0.95?cost/(1-fee-m):NaN;
+  $("minP").innerHTML=qr(minP).replace("QAR ","<small>QAR </small>");
+  $("recP").innerHTML=qr(recP).replace("QAR ","<small>QAR </small>");
+  $("minPl").innerHTML=qr(minP*units).replace("QAR ","<small>QAR </small>");
+  $("recPl").innerHTML=qr(recP*units).replace("QAR ","<small>QAR </small>");
+  $("minPlHint").textContent=`${units} items × ${qr(minP)}`;
+  $("recPlHint").textContent=`${units} items × ${qr(recP)}`;
+  $("recHint").textContent=isFinite(recP)?`Profit about ${qr(recP*m)} per item after fees.`:"Fees plus margin are too high.";
+  $("bar").innerHTML=rows.map(r=>`<i title="${r[0]}" style="width:${cost?r[1]/cost*100:0}%;background:var(${r[2]})"></i>`).join("");
+  $("tbl").innerHTML=rows.map(r=>`<tr><td><span class="dot" style="background:var(${r[2]})"></span>${r[0]}</td><td>${qr(r[1])}</td></tr>`).join("")+`<tr><td>Total cost per item</td><td>${qr(cost)}</td></tr>`;
+  const plates=Math.max(1,Math.round(n("qty")));
+  const q=Math.floor(plates*units*good);
+  const kg=plates*n("grams")*(1+n("waste")/100)/1000;
+  const hours=plates*h;
+  const bRows=[
+    ["Filament",plates*plate.fil,"--s1"],
+    ["Electricity",plates*plate.pow,"--s2"],
+    ["Printer wear",plates*plate.mach,"--s3"],
+    ["Packaging",q*n("pack"),"--s4"],
+    ["Your time",q*n("labmin")/60*n("labrate"),"--s5"]
+  ];
+  const bTotal=bRows.reduce((a,r)=>a+r[1],0);
+  $("bbar").innerHTML=bRows.map(r=>`<i title="${r[0]}" style="width:${bTotal?r[1]/bTotal*100:0}%;background:var(${r[2]})"></i>`).join("");
+  $("btbl").innerHTML=bRows.map(r=>`<tr><td><span class="dot" style="background:var(${r[2]})"></span>${r[0]}</td><td>${qr(r[1])}</td></tr>`).join("")+`<tr><td>Total cost of the batch</td><td>${qr(bTotal)}</td></tr>`;
+  const B=[
+    ["Sellable items",q.toLocaleString()+" of "+(plates*units).toLocaleString()+" printed"],
+    ["Filament",kg.toFixed(2)+" kg ("+Math.ceil(kg)+" spool"+(Math.ceil(kg)===1?"":"s")+")"],
+    ["Printer time",hours.toFixed(1)+" h ("+(hours/24).toFixed(1)+" days non-stop)"],
+    ["Electricity",(hours*n("watts")/1000).toFixed(1)+" kWh"],
+  ];
+  const big=v=>qr(v).replace("QAR ","<small>QAR </small>");
+  $("bCost").innerHTML=big(bTotal);
+  $("bCostHint").textContent=`${q} sellable items × ${qr(cost)}`;
+  $("bRev").innerHTML=big(recP*q);
+  $("bRevHint").textContent=isFinite(recP)?`${q} items × ${qr(recP)}, profit about ${qr(recP*m*q)} after fees.`:"Fees plus margin are too high.";
+  $("batch").innerHTML=B.map(b=>`<div><span class="label">${b[0]}</span><strong>${b[1]}</strong></div>`).join("");
+}
+document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>load(b.dataset.preset)));
+$("f").addEventListener("input",calc);$("qty").addEventListener("input",calc);
+load("keychain");
+</script>
+</body>
+</html>
